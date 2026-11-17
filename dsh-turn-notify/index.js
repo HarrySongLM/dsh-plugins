@@ -171,14 +171,103 @@ function textOf(content) {
   return parts.join('\n').trim()
 }
 
+/** Placeholder for a fenced code block, whose contents read as noise in a banner. */
+const CODE_BLOCK_MARK = ' … '
+
+/**
+ * Remove the Markdown syntax that only exists to format a message, keeping the
+ * text it formats.
+ *
+ * A notification body is plain text: the renderer draws no Markdown, so the
+ * markers of the reply's source (`**`, `#`, backticks, list bullets, link
+ * targets) would otherwise show up literally. Emphasis markers are only dropped
+ * when they actually delimit emphasis, so a star used as a star — `2 * 3`,
+ * `a*b`, `*` in prose — survives. Underscores are left alone on purpose:
+ * `snake_case` and file names are far more common than `_italic_` in a reply.
+ *
+ * Fenced code blocks collapse to a single ellipsis, since a clipped snippet of
+ * code is less readable than the sentence around it.
+ * @param text - raw Markdown source.
+ * @returns the same text with formatting markers removed.
+ */
+function stripMarkdown(text) {
+  let out = String(text ?? '').replace(/\r\n?/g, '\n')
+
+  // A backslash escape protects the next character from every rule below, so
+  // it is stashed first: the escape becomes a placeholder that carries no
+  // marker, so `\*100\*` cannot pair up as emphasis, and the literal character
+  // comes back at the very end.
+  out = out.replace(/\\([\`\\*_{}[\]()#+\-.!~|>])/g, (_, ch) => '\uE000' + ch.charCodeAt(0).toString(16) + '\uE001')
+
+  // Fenced code blocks next: their contents are not prose and must not be
+  // touched by the inline rules below.
+  out = out.replace(/^[ \t]*(?:```|~~~)[^\n]*\n[\s\S]*?^[ \t]*(?:```|~~~)[ \t]*$/gm, CODE_BLOCK_MARK)
+  // An unterminated fence (a reply cut off mid-block) runs to the end.
+  out = out.replace(/^[ \t]*(?:```|~~~)[^\n]*\n[\s\S]*$/m, CODE_BLOCK_MARK)
+
+  out = out
+    // Images before links: `![alt](src)` would otherwise match the link rule.
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    // `[text](url)` and `[text][ref]` keep their text; bare reference labels too.
+    // The URL may contain one level of balanced parentheses, as in `a_(b)`.
+    .replace(/\[([^\]]*)\]\((?:[^()]|\([^()]*\))*\)/g, '$1')
+    .replace(/\[([^\]]*)\]\[[^\]]*\]/g, '$1')
+    // Autolinks and bare URLs: the URL itself is the content, keep it.
+    .replace(/<((?:https?|mailto):[^>\s]+)>/g, '$1')
+    // Inline code: keep the code, drop the backticks.
+    .replace(/`([^`\n]+)`/g, '$1')
+    // Setext underlines and horizontal rules are lines of only - = _ * or spaces.
+    .replace(/^[ \t]*([-*_])(?:[ \t]*\1){2,}[ \t]*$/gm, '')
+    // ATX headings: `### Title` -> `Title`, closing hashes dropped.
+    .replace(/^[ \t]*#{1,6}[ \t]+(.*?)[ \t]*#*[ \t]*$/gm, '$1')
+    // Block quotes: `> quoted` -> `quoted`.
+    .replace(/^[ \t]*(?:>[ \t]?)+/gm, '')
+    // List bullets: `- item` / `* item` / `+ item` -> `item`. A bullet needs
+    // the space after it, which is what tells it apart from `*emphasis*`.
+    .replace(/^[ \t]*[-*+][ \t]+/gm, '')
+    // Ordered list numbers: `1. item` and `1) item`.
+    .replace(/^[ \t]*\d{1,9}[.)][ \t]+/gm, '')
+    // Table separator rows (`| --- | :--: |`) and the pipes of a table row.
+    .replace(/^[ \t]*\|?(?:[ \t]*:?-{1,}:?[ \t]*\|)+[ \t]*:?-*:?[ \t]*\|?[ \t]*$/gm, '')
+    .replace(/^[ \t]*\|(.*)\|[ \t]*$/gm, '$1')
+    .replace(/[ \t]*\|[ \t]*/g, ' ')
+    // Bold and italic, longest marker first so `***x***` unwraps fully. The
+    // inner text may not contain the marker itself, so `*a* and *b*` pairs
+    // separately instead of spanning from the first star to the last.
+    .replace(/\*\*\*([^\s*](?:[^*]*[^\s*])?)\*\*\*/g, '$1')
+    // Strikethrough.
+    .replace(/~~([^\s~](?:[^~]*[^\s~])?)~~/g, '$1')
+
+  // Emphasis nests (`**bold with *italic* inside**`), so unwrap from the inside
+  // out until a pass changes nothing. The bound guards against a pathological
+  // input that keeps re-matching; a reply needs one or two passes at most.
+  for (let pass = 0; pass < 8; pass++) {
+    const next = out
+      .replace(/\*\*([^\s*](?:[^*]*[^\s*])?)\*\*/g, '$1')
+      .replace(/\*([^\s*](?:[^*]*[^\s*])?)\*/g, '$1')
+    if (next === out) break
+    out = next
+  }
+
+  out = out
+    // Restore the escaped characters as literals.
+    .replace(/\uE000([0-9a-f]+)\uE001/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+
+  // Table rows keep a space where a pipe was; tidy the edges of each line.
+  return out.replace(/[ \t]+$/gm, '').replace(/^[ \t]+/gm, '')
+}
+
 /**
  * Collapse whitespace and clip a preview to a banner-friendly one-liner.
+ *
+ * Markdown is stripped before the character budget applies, so the clip never
+ * cuts a marker in half and the budget is spent on visible text.
  * @param text - raw text.
  * @param maxChars - character budget.
  * @returns the clipped text.
  */
 function clip(text, maxChars) {
-  const flat = String(text ?? '').replace(/\s+/g, ' ').trim()
+  const flat = stripMarkdown(text).replace(/\s+/g, ' ').trim()
   if (flat.length <= maxChars) return flat
   return flat.slice(0, Math.max(1, maxChars - 1)).trimEnd() + '…'
 }
@@ -609,6 +698,6 @@ export function apply(ctx, config = {}) {
 
 /** Internals for the packaging check; the Loader ignores extra exports. */
 export const __test = {
-  textOf, clip, reasonOf, statusLabel, scriptArgs, settingsFile, readStored, writeStored,
+  textOf, stripMarkdown, clip, reasonOf, statusLabel, scriptArgs, settingsFile, readStored, writeStored,
   DEFAULTS, SOUNDS, ROUTE, SETTINGS_PATH, PENDING_PATH,
 }

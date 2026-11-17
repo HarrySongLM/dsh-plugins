@@ -28,6 +28,28 @@ sound switch. Settings apply immediately (no restart) and are persisted.
 Child-agent (`origin: 'subagent'`) sessions stay quiet unless `includeSubagents: true`.
 Approval notices are de-duplicated by approval id.
 
+### The preview is plain text
+
+A notification body is drawn by macOS as plain text — the renderer applies no
+Markdown — so the reply's source markers would otherwise appear literally. The
+Host runs the reply (and the approval reason) through `stripMarkdown()` before
+the `maxChars` budget applies, which removes only the markers that exist to
+format text:
+
+- emphasis `**bold**`, `*italic*`, `***both***`, `~~struck~~` (nested emphasis
+  unwraps inside-out; `*a* and *b*` pairs separately)
+- headings `#`, block quotes `>`, list bullets `-` `*` `+` and `1.`, horizontal
+  rules, table pipes and separator rows
+- inline code backticks, link and image targets (`[text](url)` keeps `text`),
+  autolink brackets
+- fenced code blocks, which collapse to `…` — a clipped code snippet reads as
+  noise in a 120-character banner
+
+A star used as a star survives: `2 * 3 = 6`, `a*b`, `* * *`, and `#42` stay as
+written. Underscores are deliberately untouched, so `snake_case`, `file_name`
+and URLs are never mangled. A backslash escape (`\*`) is protected from every
+rule and restored as the literal character.
+
 The switches are stored in `$DSH_HOME/turn-notify/settings.json` (default
 `~/.dsh/turn-notify/settings.json`) so they survive restarts and reinstalls.
 
@@ -51,7 +73,7 @@ by macOS.
 | `fallback` | `false` | Opt-in `osascript` banner when no page is polling. |
 | `soundName` | `Glass` | macOS alert sound for the fallback banner. |
 | `titlePrefix` | `DSH` | Title prefix for the fallback banner. |
-| `maxChars` | `120` | Reply/approval preview length. |
+| `maxChars` | `120` | Reply/approval preview length, counted after Markdown is stripped. |
 | `language` | `zh` | `zh` or `en` copy (fallback banner). |
 | `includeSubagents` | `false` | Also alert for child-agent sessions. |
 | `notifyOnAbnormalEnd` | `true` | Alert when a turn ends without `completed`. |
