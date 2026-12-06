@@ -27,6 +27,19 @@ plugin.
   icon.svg              # exported artwork
 ```
 
+## Version requirement
+
+Every bundle declares the DSH releases it supports in `package.json`:
+
+```json
+{ "engines": { "dsh": "^0.2.3-alpha.4" } }
+```
+
+DSH checks this range alone (peer dependencies are ignored once it is
+present) and refuses a bundle whose range rejects the running version. When a
+new DSH release turns out to run these bundles unchanged, widen the range;
+do not ask for a version exemption, which accepts the risk without fixing it.
+
 ## Install / update
 
 Install through Plugin Manager (never by hand-editing the profile):

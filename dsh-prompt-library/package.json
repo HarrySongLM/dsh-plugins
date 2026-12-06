@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-prompt-library",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "private": true,
   "description": "A prompt library for the right Sidebar, a prompt picker on the New Session row, and a Settings section that maintains the same list, with per-prompt tags, tag filtering, and long-press reordering.",
   "type": "module",
@@ -31,5 +31,8 @@
         "@deepseek-ai/dsh-client-ui-sidebar-right"
       ]
     }
+  },
+  "engines": {
+    "dsh": "^0.2.3-alpha.4"
   }
 }

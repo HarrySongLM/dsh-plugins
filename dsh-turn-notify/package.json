@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-turn-notify",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "private": true,
   "description": "macOS Notification Center banners for finished turns and pending approvals, with a Settings page and click-to-conversation",
   "type": "module",
@@ -33,7 +33,8 @@
     }
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=20",
+    "dsh": "^0.2.3-alpha.4"
   },
   "license": "MIT"
 }
