@@ -191,7 +191,13 @@ window.__ModuleLoader__.load({
      * @returns the tab component.
      */
     function createTabComponent(ctx) {
-      const remote = ctx.remote.pluginManager
+      /**
+       * Resolve the remote face per call, not once at component creation: the
+       * remote connection may publish its services after this client module
+       * loads, and a captured `undefined` would make every read fail.
+       * @returns the plugin-manager remote.
+       */
+      const pluginManager = () => ctx.remote.pluginManager
       const resolveText = (text) => (typeof ctx.locale.resolveText === 'function' ? ctx.locale.resolveText(text) : String(text))
       const isLocalBuild = (pkg) => {
         if (pkg === null || typeof pkg !== 'object') return false
@@ -213,7 +219,7 @@ window.__ModuleLoader__.load({
         const load = React.useCallback(async () => {
           setState((previous) => ({ ...previous, error: null }))
           try {
-            const result = await remote.listBundles()
+            const result = await pluginManager().listBundles({})
             if (result === null || typeof result !== 'object' || result.ok !== true) throw new Error('listBundles failed')
             const packages = result.value
               .filter((pkg) => pkg.installed === true
@@ -237,7 +243,7 @@ window.__ModuleLoader__.load({
           setBusyName(pkg.name)
           setReport(null)
           try {
-            const result = await remote.setBundleEnabled(pkg.name, enabled)
+            const result = await pluginManager().setBundleEnabled(pkg.name, enabled)
             if (result === null || typeof result !== 'object' || result.ok !== true) setReport({ kind: 'failed', name: title(pkg) })
           } catch (error) {
             setReport({ kind: 'failed', name: title(pkg) })
@@ -268,7 +274,7 @@ window.__ModuleLoader__.load({
           let failed = 0
           for (const pkg of bulkTargets) {
             try {
-              const result = await remote.setBundleEnabled(pkg.name, enabling)
+              const result = await pluginManager().setBundleEnabled(pkg.name, enabling)
               if (result !== null && typeof result === 'object' && result.ok === true) done += 1
               else failed += 1
             } catch (error) {

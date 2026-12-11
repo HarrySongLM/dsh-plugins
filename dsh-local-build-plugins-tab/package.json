@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-local-build-plugins-tab",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "private": true,
   "description": "Local build plugins tab for the Plugins page: lists local builds with per-plugin switches and a one-click disable-others action",
   "type": "module",
@@ -36,7 +36,7 @@
   },
   "engines": {
     "node": ">=20",
-    "dsh": "^0.2.3-alpha.4"
+    "dsh": "^0.3.0-alpha.1"
   },
   "license": "MIT"
 }
