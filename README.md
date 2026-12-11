@@ -32,7 +32,7 @@ plugin.
 Every bundle declares the DSH releases it supports in `package.json`:
 
 ```json
-{ "engines": { "dsh": "^0.2.3-alpha.4" } }
+{ "engines": { "dsh": "^0.3.0-alpha.1" } }
 ```
 
 DSH checks this range alone (peer dependencies are ignored once it is

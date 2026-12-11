@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-local-build-plugins",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "private": true,
   "description": "Local build plugins bundle: groups local builds below installed plugins and mounts the Local build plugins tab as a second component",
   "type": "module",
@@ -36,7 +36,7 @@
   },
   "engines": {
     "node": ">=20",
-    "dsh": "^0.2.3-alpha.4"
+    "dsh": "^0.3.0-alpha.1"
   },
   "license": "MIT"
 }
